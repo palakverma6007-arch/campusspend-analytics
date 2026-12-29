@@ -37,7 +37,7 @@
     const status=$('remaining-status');status.textContent=s.remaining>=0?'Within your budget':'Budget exceeded';setColor(status,s.remaining>=0?'positive':'negative');setColor($('remaining'),s.remaining<0?'negative':'');
     const progress=$('budget-progress');progress.classList.toggle('over',s.used>100);progress.setAttribute('aria-valuenow',String(Math.min(100,Math.round(s.used))));progress.setAttribute('aria-valuetext',s.used.toFixed(1)+'% of budget used');progress.firstElementChild.style.width=Math.min(100,s.used)+'%';
     setText('budget-usage',s.used.toFixed(1)+'% used');setText('avg',fmt(s.average)+' average per expense');setText('donut-total',fmt(s.total));
-    const peak=s.daily.reduce((a,d)=>d.amount>a.amount?d:a,s.daily[0]);setText('peak-day',peak.amount?dateFmt.format(new Date(month+'-'+String(peak.day).padStart(2,'0')+'T00:00:00Z')):'—');setText('peak-amount',peak.amount?fmt(peak.amount)+' in one day':'No spending yet');setText('active-days',s.daily.filter(d=>d.amount>0).length+' / '+s.daily.length);setText('previous-total',fmt(s.previous));setText('previous-label',monthLabel(E.monthBefore(month)));renderDaily(s);renderCategories(s);
+    const peak=s.daily.reduce((a,d)=>d.amount>a.amount?d:a,s.daily[0]);setText('peak-day',peak.amount?dateFmt.format(new Date(month+'-'+String(peak.day).padStart(2,'0')+'T00:00:00Z')):'—');setText('peak-amount',peak.amount?fmt(peak.amount)+' in one day':'No spending yet');setText('active-days',s.daily.filter(d=>d.amount>0).length+' / '+s.daily.length);setText('previous-total',fmt(s.previous));setText('previous-label',monthLabel(E.monthBefore(month)));renderDaily(s);renderCategories(s);renderHistory();
   }
   function svg(tag,attrs,text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
   function renderDaily(s){
@@ -74,6 +74,25 @@
     }
     donut.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'var(--line)';
     donut.setAttribute('aria-label',s.total?'Spending breakdown: '+s.category.filter(c=>c.amount).map(c=>c.label+' '+fmt(c.amount)).join(', '):'No spending in this month');
+  }
+  function renderHistory(){
+    const count=Number($('history-range').value);
+    const history=E.monthHistory(state,month,count),container=$('history-bars');container.replaceChildren();
+    setText('history-total',fmt(history.total));setText('history-average',fmt(history.average));setText('history-over',history.overBudget+' / '+count);
+    const max=Math.max(1,...history.rows.flatMap(r=>[r.total,r.budget]));
+    for(const r of history.rows){
+      const bar=element('div','history-row'), label=element('span','history-label',monthLabel(r.month)), plot=element('div','history-track'),actual=element('span','history-actual'),budget=element('span','history-target');
+      actual.style.width=(r.total/max*100)+'%';budget.style.left=(r.budget/max*100)+'%';
+      if(r.total>r.budget)actual.classList.add('over');plot.append(actual,budget);
+      plot.setAttribute('role','img');plot.setAttribute('aria-label',monthLabel(r.month)+': spent '+fmt(r.total)+', budget '+fmt(r.budget));
+      const values=element('div','history-values');values.append(element('strong','',fmt(r.total)),element('small','',' / '+fmt(r.budget)));
+      bar.append(label,plot,values);container.append(bar);
+    }
+    const forecast=E.straightLineProjection(state.transactions,month,currentDay()), n=$('projection');n.replaceChildren();
+    if(forecast){
+      const budget=E.budgetsFor(state,month),gap=forecast.projected-budget;
+      n.classList.toggle('risk',gap>0);n.append(element('strong','','Simple pace estimate: '+fmt(forecast.projected)),element('span','','Based on '+forecast.daysElapsed+' elapsed day(s), recorded spending through today, and '+forecast.daysInMonth+' days in the month. '+(gap>0?'Potential overrun: '+fmt(gap)+'.':'Within budget at this pace.')+' Assumes the current daily average; not a financial forecast.'));
+    }else{n.classList.remove('risk');n.textContent='Pace estimates appear for the current month only, after seven days and with recorded spending.';}
   }
   function criteria(){return {month,q:controls.search.value,category:controls.category.value,sort:controls.sort.value};}
   function displayed(){return E.filter(state.transactions,criteria());}
@@ -120,6 +139,7 @@
   }
   function bind(){
     controls.month.value=month;
+    $('history-range').addEventListener('change',renderHistory);
     controls.month.addEventListener('change',()=>{if(!E.validDate(controls.month.value+'-01')){controls.month.value=month;return;}month=controls.month.value;page=1;render();});
     controls.search.addEventListener('input',()=>{page=1;renderTable();});
     for(const control of [controls.category,controls.sort])control.addEventListener('change',()=>{page=1;renderTable();});

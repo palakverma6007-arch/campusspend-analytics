@@ -19,6 +19,7 @@
     <nav aria-label="Dashboard sections">
       <a class="nav-link active" href="#main"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
       <a class="nav-link" href="#analytics"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17L9 11L13 15L21 5M17 5H21V9"/><path d="M3 21H21"/></svg>Analytics</a>
+      <a class="nav-link" href="#history"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20H21M6 20V12M12 20V4M18 20V8"/></svg>History</a>
       <a class="nav-link" href="#transactions"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5H19M5 12H19M5 19H19"/></svg>Transactions</a>
     </nav>
     <div class="sidebar-bottom">
@@ -53,6 +54,13 @@
         <div class="donut-wrap"><div class="donut" id="donut" role="img" aria-label="Expenses by category"><div class="donut-center"><small>Total</small><strong id="donut-total">—</strong></div></div></div>
         <div class="category-list" id="category-list"></div>
       </article>
+    </section>
+    <section id="history" class="panel history-panel" aria-label="Monthly history">
+      <div class="panel-head history-head"><div><span class="eyebrow">PERIOD COMPARISON</span><h2>Spend versus budget</h2><p>Compare the selected month with preceding periods.</p></div><label class="range-field"><span>History range</span><select id="history-range"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">12 months</option></select></label></div>
+      <div class="history-summary"><div><span>Period spending</span><strong id="history-total">—</strong></div><div><span>Average per month</span><strong id="history-average">—</strong></div><div><span>Months over budget</span><strong id="history-over">—</strong></div></div>
+      <div class="history-legend"><span><i class="history-spent"></i> Actual spending</span><span><i class="history-budget"></i> Budget</span></div>
+      <div id="history-bars" class="history-bars" aria-label="Monthly spending compared with budget"></div>
+      <p id="projection" class="projection" role="status"></p>
     </section>
     <section id="transactions" class="panel transactions-panel">
       <div class="panel-head table-head"><div><span class="eyebrow">TRANSACTION HISTORY</span><h2>All expenses</h2><p>Search, edit, or export your records.</p></div><div class="row-actions"><button type="button" class="button secondary" id="import-btn">↑ Import CSV</button><button type="button" class="button secondary" id="export-btn">↓ Export CSV</button></div></div>

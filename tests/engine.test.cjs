@@ -14,3 +14,18 @@ test('summary handles months, previous period, budget overspend and averages',()
 test('empty periods and month rollovers',()=>{assert.equal(E.monthBefore('2026-01'),'2025-12');let s=E.summarize([],'2024-02',10000);assert.equal(s.daily.length,29);assert.equal(s.delta,null);assert.equal(s.total,0);assert.equal(s.average,0);});
 test('loads valid state and recovers from corruption',()=>{const state=E.sampleState();const loaded=E.loadState(JSON.stringify(state),()=>null);assert.equal(loaded.transactions.length,state.transactions.length);assert.equal(E.loadState('oops',()=>42),42);assert.equal(E.loadState(JSON.stringify({...state,transactions:[state.transactions[0],state.transactions[0]]}),()=>42),42);});
 test('sample has fictional multi-month data and valid budgets',()=>{const s=E.sampleState();assert.equal(new Set(s.transactions.map(r=>r.date.slice(0,7))).size,3);assert(s.transactions.length>=60);assert(s.transactions.every(x=>x.note.includes('Fictional')));assert(E.budgetsFor(s,'2026-01')>0);});
+test('month history rolls over years, includes empty months and separate budgets',()=>{
+  const s={transactions:[sample('a','2025-12-01','Learning',150),sample('b','2026-01-15','Transport',25)],defaultBudgetPaise:10000,budgets:{'2026-01':20000}};
+  const h=E.monthHistory(s,'2026-01',3);
+  assert.deepEqual(h.rows.map(x=>[x.month,x.total,x.budget]),[['2025-11',0,10000],['2025-12',15000,10000],['2026-01',2500,20000]]);
+  assert.equal(h.total,17500);assert.equal(h.average,5833);assert.equal(h.overBudget,1);
+  assert.throws(()=>E.monthHistory(s,'2026-01',99));
+});
+test('pace estimate excludes future-dated records and historical/early months',()=>{
+  const rows=[sample('a','2024-02-01','Learning',100),sample('b','2024-02-12','Learning',100),sample('c','2024-02-28','Learning',500)];
+  assert.equal(E.straightLineProjection(rows,'2024-01','2024-02-12'),null);
+  assert.equal(E.straightLineProjection(rows,'2024-02','2024-02-06'),null);
+  const p=E.straightLineProjection(rows,'2024-02','2024-02-12');
+  assert.equal(p.spent,20000);assert.equal(p.projected,48333);assert.equal(p.daysInMonth,29);assert.equal(p.transactions,2);
+  assert.equal(E.straightLineProjection([],'2024-02','2024-02-12'),null);
+});

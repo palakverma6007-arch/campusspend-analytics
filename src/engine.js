@@ -102,6 +102,27 @@
     return {total,budget,remaining:budget-total,used:budget?total/budget*100:0,count:period.length,average:period.length?Math.round(total/period.length):0,category,previous,delta,daily};
   }
   function budgetsFor(state,month){return state.budgets[month]??state.defaultBudgetPaise;}
+  // Period summaries use the same integer-paise ledger as the dashboard.
+  function monthHistory(state,endMonth,count=6){
+    if(!validDate(endMonth+'-01')||!Number.isInteger(count)||count<2||count>12)throw Error('Select a valid history range (2–12 months).');
+    const months=[endMonth];while(months.length<count)months.unshift(monthBefore(months[0]));
+    const byMonth=new Map(months.map(m=>[m,{month:m,total:0,count:0,budget:budgetsFor(state,m)}]));
+    for(const r of state.transactions){const entry=byMonth.get(r.date.slice(0,7));if(entry){entry.total+=r.amountPaise;entry.count++;}}
+    const rows=Array.from(byMonth.values());
+    const total=rows.reduce((a,r)=>a+r.total,0);
+    return {rows,total,average:Math.round(total/rows.length),overBudget:rows.filter(r=>r.total>r.budget).length};
+  }
+  function straightLineProjection(rows,month,today){
+    if(!validDate(today)||month!==today.slice(0,7))return null;
+    const [year,mon,day]=today.split('-').map(Number);
+    const daysInMonth=new Date(Date.UTC(year,mon,0)).getUTCDate();
+    if(day<7)return null;
+    const elapsed=rows.filter(r=>r.date.startsWith(month)&&r.date<=today);
+    const spent=elapsed.reduce((n,r)=>n+r.amountPaise,0);
+    if(!elapsed.length)return null;
+    return {spent,projected:Math.round(spent*daysInMonth/day),daysElapsed:day,daysInMonth,transactions:elapsed.length};
+  }
+
   function loadState(raw, fallback){
     try{
       const s=JSON.parse(raw);
@@ -134,5 +155,5 @@
     const transactions=months.flatMap((month,i)=>template.slice(0,i===2?20:24).map((t,j)=>({id:'sample-'+i+'-'+j,date:month+'-'+String(t[0]).padStart(2,'0'),merchant:t[1],category:t[2],amountPaise:t[3]*100+(i===0?1500:i===1?700:0),note:'Fictional demo transaction'})));
     return {version:1,transactions,defaultBudgetPaise:850000,budgets:{}};
   }
-  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,loadState,sampleState};
+  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,straightLineProjection,loadState,sampleState};
 });
