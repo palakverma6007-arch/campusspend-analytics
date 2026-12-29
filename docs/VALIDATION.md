@@ -2,8 +2,8 @@
 
 ## Automated checks
 
-- Domain logic: **13/13 tests passed** using Node's standard test runner. Covers leap years, decimal precision, transaction validation, quoted CSV, invalid rows/headers, duplicate handling, round-trip CSV, spreadsheet formula safety, search/category/month filters, budget arithmetic, empty months and storage schema recovery.
-- Browser entry point: **10/10 smoke scenarios passed** in headless Chromium with Playwright, using a temporary local HTTP server. No uncaught page errors. The scenarios check dashboard/charts, search/pagination, create/update/delete, reload persistence, per-month budget, invalid/valid CSV import and deduplication, CSV export, dark-theme persistence, and 390px mobile viewport overflow.
+- Domain logic: **19/19 tests passed** using Node's standard test runner. Covers leap years, decimal precision, transaction validation, quoted CSV, invalid rows/headers, duplicate handling, round-trip CSV, spreadsheet formula safety, search/category/month filters, budget arithmetic, empty months and storage schema recovery, period calculations and projections, repeated merchant/category patterns, versioned JSON backups and category limits.
+- Browser entry point: **15/15 smoke scenarios passed** in headless Chromium with Playwright, using a temporary local HTTP server. No uncaught page errors. The scenarios check dashboard/charts, search/pagination, create/update/delete, reload persistence, per-month budget, category limit overspend/persistence/removal, configurable history and repeated expense details, invalid/valid CSV import and deduplication, CSV export, full-ledger backup and confirmed restore, dark-theme persistence, and 390px mobile viewport overflow.
 - Legacy Python report: existing unit tests checked independently; the legacy implementation is not a runtime dependency of the SPA.
 - Desktop and mobile screenshots were captured directly from the functioning dashboard with fictional sample records.
 

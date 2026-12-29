@@ -186,7 +186,7 @@
         const file=ev.currentTarget.files[0];if(!file)return;
         if(file.size>E.limits.backupBytes)throw Error('Maximum backup size is 8 MB.');
         const parsed=E.parseBackup(await file.text());if(seq!==generation)return;
-        backupPreview=parsed;box.append(element('p','','Valid backup: '+parsed.transactions.length+' transaction(s), '+Object.keys(parsed.budgets).length+' custom monthly budget(s).'));
+        backupPreview=parsed;box.append(element('p','','Valid backup: '+parsed.transactions.length+' transaction(s), '+Object.keys(parsed.budgets).length+' custom monthly budget(s), '+Object.values(parsed.categoryBudgets).reduce((n,v)=>n+Object.keys(v).length,0)+' category limit(s).'));
         const dates=parsed.transactions.map(t=>t.date).sort();if(dates.length)box.append(element('p','','Date range: '+dates[0]+' to '+dates[dates.length-1]+'.'));
         box.append(element('p','','Existing ledger: '+state.transactions.length+' transaction(s). Nothing will change until confirmed.'));sync();
       }catch(e){if(seq===generation)formError(dialog,e.message);}
