@@ -23,8 +23,8 @@
     </nav>
     <div class="sidebar-bottom">
       <div class="local-card"><span class="privacy-dot"></span><strong>Private by design</strong><p>Your data stays in this browser. No account, no external service.</p></div>
-      <button type="button" class="side-action" id="theme-toggle" aria-pressed="false">☾ <span>Dark mode</span></button>
-      <button type="button" class="side-action" id="reset-demo">↻ <span>Reset demo data</span></button>
+      <button type="button" class="side-action" id="theme-toggle" aria-label="Toggle dark mode" aria-pressed="false">☾ <span>Dark mode</span></button>
+      <button type="button" class="side-action" id="reset-demo" aria-label="Reset demo data">↻ <span>Reset demo data</span></button>
       <div class="side-foot">V1.0 · EDUCATIONAL PROJECT</div>
     </div>
   </aside>
@@ -36,7 +36,7 @@
     <noscript><p class="notice danger">JavaScript is required for interactive analytics. Enable it and reload.</p></noscript>
     <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
     <section class="summary-grid" aria-label="Monthly overview">
-      <article class="summary-card"><div class="metric-heading"><span>Total spent</span><span class="metric-icon indigo" aria-hidden="true">↗</span></div><p class="metric-value" id="total">—</p><p class="metric-sub" id="comparison">Compare with previous month</p></article>
+      <article class="summary-card"><div class="metric-heading"><span>Total spent</span><span class="metric-icon indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 19L19 5M11 5H19V13"/></svg></span></div><p class="metric-value" id="total">—</p><p class="metric-sub" id="comparison">Compare with previous month</p></article>
       <article class="summary-card"><div class="metric-heading"><span>Monthly budget</span><button class="icon-button" id="edit-budget" aria-label="Edit monthly budget" type="button">✎</button></div><p class="metric-value" id="budget-value">—</p><div class="progress-track" role="progressbar" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progress"><span></span></div><p class="metric-sub" id="budget-usage">—</p></article>
       <article class="summary-card"><div class="metric-heading"><span>Balance remaining</span><span class="metric-icon teal" aria-hidden="true">₹</span></div><p class="metric-value" id="remaining">—</p><p class="metric-sub" id="remaining-status">—</p></article>
       <article class="summary-card"><div class="metric-heading"><span>Transactions</span><span class="metric-icon amber" aria-hidden="true">≡</span></div><p class="metric-value" id="count">—</p><p class="metric-sub" id="avg">—</p></article>
@@ -45,6 +45,7 @@
       <article class="panel trend-panel">
         <div class="panel-head"><div><span class="eyebrow">SPENDING PATTERN</span><h2>Daily activity</h2><p>Daily totals in the selected month</p></div><span class="tag"><span class="dot"></span> Expenses</span></div>
         <div id="daily-chart" class="chart" role="img" aria-label="Daily expenses chart"></div>
+        <div class="insight-grid" aria-label="Spending highlights"><div><small>Peak spend day</small><strong id="peak-day">—</strong><span id="peak-amount">—</span></div><div><small>Active days</small><strong id="active-days">—</strong><span>Days with expenses</span></div><div><small>Previous month</small><strong id="previous-total">—</strong><span id="previous-label">—</span></div></div>
         <details class="chart-details"><summary>View daily values</summary><div class="daily-table" id="daily-values"></div></details>
       </article>
       <article class="panel category-panel">
@@ -56,7 +57,7 @@
     <section id="transactions" class="panel transactions-panel">
       <div class="panel-head table-head"><div><span class="eyebrow">TRANSACTION HISTORY</span><h2>All expenses</h2><p>Search, edit, or export your records.</p></div><div class="row-actions"><button type="button" class="button secondary" id="import-btn">↑ Import CSV</button><button type="button" class="button secondary" id="export-btn">↓ Export CSV</button></div></div>
       <div class="filters"><label class="searchbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Search expenses…" aria-label="Search expenses"></label><label><span class="sr-only">Filter category</span><select id="category-filter"><option value="">All categories</option></select></label><label><span class="sr-only">Sort expenses</span><select id="sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Largest amount</option><option value="amount-asc">Smallest amount</option></select></label><button type="button" class="text-button" id="clear-filters">Clear</button></div>
-      <div class="table-scroll" tabindex="0" aria-label="Transactions table, horizontally scrollable"><table><thead><tr><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Category</th><th scope="col" class="right">Amount</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="transaction-rows"></tbody></table></div>
+      <div class="table-scroll" tabindex="0" aria-label="Transactions table"><table role="table"><thead role="rowgroup"><tr><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Category</th><th scope="col" class="right">Amount</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="transaction-rows" role="rowgroup"></tbody></table></div>
       <div id="empty-state" class="empty" hidden><strong>No matching transactions</strong><p>Add an expense or adjust your search filters.</p><button class="button secondary" type="button" id="empty-add">Add expense</button></div>
       <div class="pager"><p id="result-count" aria-live="polite">—</p><div><button type="button" class="button page" id="prev-page" aria-label="Previous page">‹</button><span id="page-label">1 / 1</span><button type="button" class="button page" id="next-page" aria-label="Next page">›</button></div></div>
     </section>

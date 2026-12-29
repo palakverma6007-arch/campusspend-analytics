@@ -10,3 +10,27 @@ main{padding:35px 32px 23px;max-width:1650px;width:100%;margin:0 auto;min-width:
 @media(max-width:850px){.layout{display:block}.sidebar{height:auto;position:static;padding:14px 20px;display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:12px}.brand{margin:0}.side-label,.local-card,.side-foot{display:none}.sidebar nav{display:flex;gap:4px}.nav-link{padding:10px;gap:6px;font-size:12px}.nav-link.active{box-shadow:none}.sidebar-bottom{margin:0;display:flex;flex-direction:row;gap:3px}.side-action{font-size:16px;padding:8px}.side-action span{display:none}main{padding:24px 20px;}.summary-card{min-height:140px}.analytics-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.sidebar{flex-wrap:wrap;padding:12px 13px;gap:8px}.brand{font-size:18px}.brand small{font-size:8px}.logo{width:32px;height:32px}.logo svg{width:22px}.sidebar nav{order:3;flex-basis:100%;justify-content:center}.nav-link{justify-content:center;flex:1}.topbar{display:block;margin-bottom:18px}.toolbar{margin-top:14px}.month-field{flex:1;min-width:0}.month-field input{min-width:0;width:100%}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.summary-card{min-height:125px}.metric-value{font-size:23px}.metric-sub{font-size:11px}.analytics-grid{grid-template-columns:1fr;gap:12px}.panel-head{margin-bottom:13px}.table-head{flex-wrap:wrap;align-items:flex-start}.row-actions{width:100%}.row-actions button{flex:1}.filters label:not(.searchbox){flex:1;min-width:120px}.filters select{width:100%}.searchbox{flex-basis:100%}.filters .text-button{margin-left:auto}.panel{padding:15px}main{padding:20px 13px}.chart{min-height:160px}.brand{margin-right:auto}.transactions-panel{overflow:hidden}.pager{flex-wrap:wrap}.summary-card,.panel{border-radius:10px}.donut-wrap{padding:5px 0 15px}.donut{width:145px;height:145px}.donut-center{width:108px;height:108px}.donut-center strong{font-size:18px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+/* Keep accessibility-only table labels scoped within its scrolling viewport. */
+.table-scroll{position:relative}
+.sr-only{clip-path:inset(50%);white-space:nowrap}
+.metric-icon svg{width:19px;height:19px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.insight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+.insight-grid>div{display:flex;flex-direction:column;min-width:0;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:9px}
+.insight-grid small,.insight-grid span{color:var(--muted);font-size:11px}
+.insight-grid strong{color:var(--ink);font-size:17px;letter-spacing:-.4px;font-weight:750;margin:5px 0 3px;overflow-wrap:anywhere}
+@media(max-width:650px){.insight-grid{gap:6px}.insight-grid>div{padding:8px}.insight-grid strong{font-size:14px}.insight-grid small,.insight-grid span{font-size:10px}}
+@media(max-width:650px){
+  .table-scroll table{min-width:0;display:block}
+  .table-scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%)}
+  .table-scroll tbody{display:grid;width:100%;gap:2px}
+  .table-scroll tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px;border-bottom:1px solid var(--line);padding:9px 0 12px}
+  .table-scroll td{display:block;border:0;padding:4px 0;font-size:12px;min-width:0}
+  .table-scroll .merchant-column{grid-column:1;grid-row:1}
+  .table-scroll .amount-column{grid-column:2;grid-row:1;font-size:14px}
+  .table-scroll .date-column{grid-column:1;grid-row:2;padding-left:43px;color:var(--muted)}
+  .table-scroll .category-column{grid-column:1;grid-row:3;padding-left:43px}
+  .table-scroll .actions-column{grid-column:2;grid-row:2 / span 2}
+  .table-scroll .merchant-cell{min-width:0;align-items:flex-start}
+  .table-scroll .table-actions button{width:36px;height:36px}
+  .table-scroll .merchant-cell small{font-size:10px}
+}

@@ -119,7 +119,7 @@
   }
   function sampleState(){
     // Fictional transactions over three relative months, useful for comparison and filtering.
-    const now=new Date(), current=now.toISOString().slice(0,7);
+    const now=new Date(), current=String(now.getFullYear())+'-'+String(now.getMonth()+1).padStart(2,'0');
     const months=[monthBefore(monthBefore(current)),monthBefore(current),current];
     const template=[
       [1,'Campus canteen','Food & dining',185],[2,'Metro recharge','Transport',450],[3,'Stationery store','Learning',240],

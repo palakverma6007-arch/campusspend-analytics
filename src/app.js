@@ -6,7 +6,7 @@
   const fmt=x=>money.format(x/100);
   const dateFmt=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const monthFmt=new Intl.DateTimeFormat('en-IN',{month:'long',year:'numeric',timeZone:'UTC'});
-  const currentDay=()=>new Date().toISOString().slice(0,10);
+  const currentDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
   const monthLabel=m=>monthFmt.format(new Date(m+'-01T00:00:00Z'));
   const categoryIcons=['F','T','L','S','E','N','O'];
   let state,month=currentDay().slice(0,7),page=1,editId=null,preview=null,noticeTimer=null;
@@ -37,7 +37,7 @@
     const status=$('remaining-status');status.textContent=s.remaining>=0?'Within your budget':'Budget exceeded';setColor(status,s.remaining>=0?'positive':'negative');setColor($('remaining'),s.remaining<0?'negative':'');
     const progress=$('budget-progress');progress.classList.toggle('over',s.used>100);progress.setAttribute('aria-valuenow',String(Math.min(100,Math.round(s.used))));progress.setAttribute('aria-valuetext',s.used.toFixed(1)+'% of budget used');progress.firstElementChild.style.width=Math.min(100,s.used)+'%';
     setText('budget-usage',s.used.toFixed(1)+'% used');setText('avg',fmt(s.average)+' average per expense');setText('donut-total',fmt(s.total));
-    renderDaily(s);renderCategories(s);
+    const peak=s.daily.reduce((a,d)=>d.amount>a.amount?d:a,s.daily[0]);setText('peak-day',peak.amount?dateFmt.format(new Date(month+'-'+String(peak.day).padStart(2,'0')+'T00:00:00Z')):'—');setText('peak-amount',peak.amount?fmt(peak.amount)+' in one day':'No spending yet');setText('active-days',s.daily.filter(d=>d.amount>0).length+' / '+s.daily.length);setText('previous-total',fmt(s.previous));setText('previous-label',monthLabel(E.monthBefore(month)));renderDaily(s);renderCategories(s);
   }
   function svg(tag,attrs,text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
   function renderDaily(s){
@@ -57,7 +57,7 @@
       const x=left+(d.day-1)*width, h=d.amount/limit*plotH;
       const bar=svg('rect',{x:x+width*.17,y:H-bottom-h,width:width*.66,height:h,rx:3,class:'bar'});
       bar.append(svg('title',{},'Day '+d.day+': '+fmt(d.amount)));root.append(bar);
-      if(d.day===1||d.day%5===0||d.day===s.daily.length)root.append(svg('text',{x:x+width/2,y:H-12,'text-anchor':'middle'},String(d.day)));
+      if(d.day===1||(d.day%5===0&&s.daily.length-d.day>=3)||d.day===s.daily.length)root.append(svg('text',{x:x+width/2,y:H-12,'text-anchor':'middle'},String(d.day)));
     }
     container.append(root);
     const list=$('daily-values');list.replaceChildren();
@@ -82,10 +82,10 @@
     page=Math.min(page,totalPages);
     const start=(page-1)*pageSize, visible=rows.slice(start,start+pageSize);const tbody=$('transaction-rows');tbody.replaceChildren();
     for(const r of visible){
-      const tr=element('tr'),merchant=element('td'),merchantWrap=element('div','merchant-cell'),ico=element('span','merchant-icon',categoryIcons[E.categories.indexOf(r.category)]);
+      const tr=element('tr'),merchant=element('td','merchant-column'),merchantWrap=element('div','merchant-cell'),ico=element('span','merchant-icon',categoryIcons[E.categories.indexOf(r.category)]);
       ico.setAttribute('aria-hidden','true');const meta=element('div');meta.append(element('strong','',r.merchant));if(r.note)meta.append(element('small','',r.note));merchantWrap.append(ico,meta);merchant.append(merchantWrap);
-      const date=element('td','',dateFmt.format(new Date(r.date+'T00:00:00Z'))),category=element('td'),pill=element('span','pill'),marker=element('span','dot');marker.style.backgroundColor=E.palette[E.categories.indexOf(r.category)];pill.append(marker,element('span','',r.category));category.append(pill);
-      const amount=element('td','right',fmt(r.amountPaise)),actions=element('td'),actionWrap=element('div','table-actions'),edit=element('button','','✎'),del=element('button','','×');
+      const date=element('td','date-column',dateFmt.format(new Date(r.date+'T00:00:00Z'))),category=element('td','category-column'),pill=element('span','pill'),marker=element('span','dot');marker.style.backgroundColor=E.palette[E.categories.indexOf(r.category)];pill.append(marker,element('span','',r.category));category.append(pill);
+      const amount=element('td','right amount-column',fmt(r.amountPaise)),actions=element('td','actions-column'),actionWrap=element('div','table-actions'),edit=element('button','','✎'),del=element('button','','×');
       for(const [b,a,label] of [[edit,'edit','Edit'],[del,'delete','Delete']]){b.type='button';b.dataset.action=a;b.dataset.id=r.id;b.setAttribute('aria-label',label+' '+r.merchant);b.title=label+' expense';}
       actionWrap.append(edit,del);actions.append(actionWrap);tr.append(merchant,date,category,amount,actions);tbody.append(tr);
     }
