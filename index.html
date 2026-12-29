@@ -62,6 +62,14 @@
       <div id="history-bars" class="history-bars" aria-label="Monthly spending compared with budget"></div>
       <p id="projection" class="projection" role="status"></p>
     </section>
+    <section class="panel recurring-panel" aria-label="Repeated expense patterns">
+      <div class="panel-head"><div><span class="eyebrow">SPENDING INTELLIGENCE</span><h2>Repeated expense patterns</h2><p>Descriptions and categories appearing in the selected and preceding month.</p></div><span class="tag" id="recurring-count">—</span></div>
+      <div class="recurring-metrics"><div><span>Selected-month repeated spend</span><strong id="recurring-total">—</strong></div><div><span>Share of monthly spending</span><strong id="recurring-share">—</strong></div></div>
+      <p id="recurring-empty" class="projection" hidden>No matching patterns in this month. Record expenses in at least two consecutive months to compare them.</p>
+      <div class="recurring-list" id="recurring-list"></div>
+      <button class="text-button" id="recurring-toggle" type="button" aria-expanded="false" aria-controls="recurring-list" hidden>Show all patterns</button>
+      <p class="recurring-foot">Detected from 3 months of ledger data. Similar monthly totals are labeled consistent (within 10% of their average); this does not establish an ongoing payment or confirm a subscription.</p>
+    </section>
     <section id="transactions" class="panel transactions-panel">
       <div class="panel-head table-head"><div><span class="eyebrow">TRANSACTION HISTORY</span><h2>All expenses</h2><p>Search, edit, or export your records.</p></div><div class="row-actions"><button type="button" class="button secondary" id="import-btn">↑ Import CSV</button><button type="button" class="button secondary" id="export-btn">↓ Export CSV</button></div></div>
       <div class="filters"><label class="searchbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Search expenses…" aria-label="Search expenses"></label><label><span class="sr-only">Filter category</span><select id="category-filter"><option value="">All categories</option></select></label><label><span class="sr-only">Sort expenses</span><select id="sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Largest amount</option><option value="amount-asc">Smallest amount</option></select></label><button type="button" class="text-button" id="clear-filters">Clear</button></div>

@@ -112,6 +112,24 @@
     const total=rows.reduce((a,r)=>a+r.total,0);
     return {rows,total,average:Math.round(total/rows.length),overBudget:rows.filter(r=>r.total>r.budget).length};
   }
+  // Detect repeated merchant/category patterns, not contractual subscriptions.
+  function recurringPatterns(rows,month){
+    if(!validDate(month+'-01'))throw Error('Invalid reporting month.');
+    const prior=monthBefore(month), older=monthBefore(prior), months=[older,prior,month];
+    const groups=new Map();
+    for(const r of rows){
+      const i=months.indexOf(r.date.slice(0,7));if(i===-1)continue;
+      const key=JSON.stringify([r.merchant.trim().toLocaleLowerCase('en-IN'),r.category]);
+      if(!groups.has(key))groups.set(key,{merchant:r.merchant,category:r.category,amounts:[0,0,0],counts:[0,0,0]});
+      const g=groups.get(key);g.amounts[i]+=r.amountPaise;g.counts[i]++;
+      if(i===2)g.merchant=r.merchant;
+    }
+    return Array.from(groups.values()).filter(g=>g.counts[2]>0&&g.counts[1]>0).map(g=>{
+      const present=g.amounts.filter((n,i)=>g.counts[i]>0),avg=Math.round(present.reduce((a,n)=>a+n,0)/present.length);
+      const stable=present.every(n=>Math.abs(n-avg)<=avg*.1);
+      return {merchant:g.merchant,category:g.category,months:present.length,monthlyAverage:avg,currentTotal:g.amounts[2],currentCount:g.counts[2],stable};
+    }).sort((a,b)=>b.monthlyAverage-a.monthlyAverage||a.merchant.localeCompare(b.merchant));
+  }
   function straightLineProjection(rows,month,today){
     if(!validDate(today)||month!==today.slice(0,7))return null;
     const [year,mon,day]=today.split('-').map(Number);
@@ -155,5 +173,5 @@
     const transactions=months.flatMap((month,i)=>template.slice(0,i===2?20:24).map((t,j)=>({id:'sample-'+i+'-'+j,date:month+'-'+String(t[0]).padStart(2,'0'),merchant:t[1],category:t[2],amountPaise:t[3]*100+(i===0?1500:i===1?700:0),note:'Fictional demo transaction'})));
     return {version:1,transactions,defaultBudgetPaise:850000,budgets:{}};
   }
-  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,straightLineProjection,loadState,sampleState};
+  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,recurringPatterns,straightLineProjection,loadState,sampleState};
 });

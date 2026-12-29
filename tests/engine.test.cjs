@@ -29,3 +29,9 @@ test('pace estimate excludes future-dated records and historical/early months',(
   assert.equal(p.spent,20000);assert.equal(p.projected,48333);assert.equal(p.daysInMonth,29);assert.equal(p.transactions,2);
   assert.equal(E.straightLineProjection([],'2024-02','2024-02-12'),null);
 });
+test('recurring patterns require consecutive months and group merchant/category separately',()=>{
+  const rows=[{...sample('a','2026-01-01','Learning',100),merchant:'Train Pass'},{...sample('b','2026-02-01','Learning',100),merchant:' train pass '},{...sample('c','2026-03-01','Learning',100),merchant:'TRAIN PASS'},{...sample('d','2026-03-02','Transport',30),merchant:'Train Pass'},{...sample('e','2026-02-07','Learning',90),merchant:'Other repeat'},{...sample('f','2026-03-10','Learning',170),merchant:'Other repeat'},{...sample('g','2026-01-08','Learning',75),merchant:'Nonconsecutive'},{...sample('h','2026-03-08','Learning',75),merchant:'Nonconsecutive'}];
+  const r=E.recurringPatterns(rows,'2026-03');
+  assert.equal(r.length,2);assert.equal(r[0].merchant,'Other repeat');assert.equal(r[0].stable,false);assert.equal(r[0].months,2);
+  assert.equal(r[1].merchant,'TRAIN PASS');assert.equal(r[1].stable,true);assert.equal(r[1].months,3);assert.equal(r[1].monthlyAverage,10000);
+});

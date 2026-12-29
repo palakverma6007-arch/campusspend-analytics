@@ -9,7 +9,7 @@
   const currentDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
   const monthLabel=m=>monthFmt.format(new Date(m+'-01T00:00:00Z'));
   const categoryIcons=['F','T','L','S','E','N','O'];
-  let state,month=currentDay().slice(0,7),page=1,editId=null,preview=null,noticeTimer=null;
+  let state,month=currentDay().slice(0,7),page=1,editId=null,preview=null,noticeTimer=null,showAllRecurring=false;
   const controls={month:$('month'),search:$('search'),category:$('category-filter'),sort:$('sort')};
   function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
   function id(){return globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -37,7 +37,7 @@
     const status=$('remaining-status');status.textContent=s.remaining>=0?'Within your budget':'Budget exceeded';setColor(status,s.remaining>=0?'positive':'negative');setColor($('remaining'),s.remaining<0?'negative':'');
     const progress=$('budget-progress');progress.classList.toggle('over',s.used>100);progress.setAttribute('aria-valuenow',String(Math.min(100,Math.round(s.used))));progress.setAttribute('aria-valuetext',s.used.toFixed(1)+'% of budget used');progress.firstElementChild.style.width=Math.min(100,s.used)+'%';
     setText('budget-usage',s.used.toFixed(1)+'% used');setText('avg',fmt(s.average)+' average per expense');setText('donut-total',fmt(s.total));
-    const peak=s.daily.reduce((a,d)=>d.amount>a.amount?d:a,s.daily[0]);setText('peak-day',peak.amount?dateFmt.format(new Date(month+'-'+String(peak.day).padStart(2,'0')+'T00:00:00Z')):'—');setText('peak-amount',peak.amount?fmt(peak.amount)+' in one day':'No spending yet');setText('active-days',s.daily.filter(d=>d.amount>0).length+' / '+s.daily.length);setText('previous-total',fmt(s.previous));setText('previous-label',monthLabel(E.monthBefore(month)));renderDaily(s);renderCategories(s);renderHistory();
+    const peak=s.daily.reduce((a,d)=>d.amount>a.amount?d:a,s.daily[0]);setText('peak-day',peak.amount?dateFmt.format(new Date(month+'-'+String(peak.day).padStart(2,'0')+'T00:00:00Z')):'—');setText('peak-amount',peak.amount?fmt(peak.amount)+' in one day':'No spending yet');setText('active-days',s.daily.filter(d=>d.amount>0).length+' / '+s.daily.length);setText('previous-total',fmt(s.previous));setText('previous-label',monthLabel(E.monthBefore(month)));renderDaily(s);renderCategories(s);renderHistory();renderRecurring(s.total);
   }
   function svg(tag,attrs,text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
   function renderDaily(s){
@@ -94,6 +94,18 @@
       n.classList.toggle('risk',gap>0);n.append(element('strong','','Simple pace estimate: '+fmt(forecast.projected)),element('span','','Based on '+forecast.daysElapsed+' elapsed day(s), recorded spending through today, and '+forecast.daysInMonth+' days in the month. '+(gap>0?'Potential overrun: '+fmt(gap)+'.':'Within budget at this pace.')+' Assumes the current daily average; not a financial forecast.'));
     }else{n.classList.remove('risk');n.textContent='Pace estimates appear for the current month only, after seven days and with recorded spending.';}
   }
+  function renderRecurring(monthlyTotal=E.summarize(state.transactions,month,E.budgetsFor(state,month)).total){
+    const groups=E.recurringPatterns(state.transactions,month),shown=showAllRecurring?groups:groups.slice(0,5),container=$('recurring-list');
+    container.replaceChildren();$('recurring-empty').hidden=groups.length!==0;$('recurring-toggle').hidden=groups.length<=5;
+    $('recurring-toggle').setAttribute('aria-expanded',String(showAllRecurring));setText('recurring-toggle',showAllRecurring?'Show fewer patterns':'Show all '+groups.length+' patterns');
+    const total=groups.reduce((sum,g)=>sum+g.currentTotal,0);
+    setText('recurring-count',groups.length+' pattern(s)');setText('recurring-total',fmt(total));setText('recurring-share',monthlyTotal?(100*total/monthlyTotal).toFixed(1)+'%':'0%');
+    for(const g of shown){
+      const row=element('div','recurring-row'),main=element('div','recurring-meta'),tag=element('span','pill',g.stable?'Consistent':'Variable'),values=element('div','recurring-values');
+      main.append(element('strong','',g.merchant),element('small','',g.category+' · '+g.months+' of 3 months · '+g.currentCount+' selected-month record(s)'));
+      values.append(element('strong','',fmt(g.monthlyAverage)),element('small','','Average / active month'));row.append(main,tag,values);container.append(row);
+    }
+  }
   function criteria(){return {month,q:controls.search.value,category:controls.category.value,sort:controls.sort.value};}
   function displayed(){return E.filter(state.transactions,criteria());}
   function renderTable(){
@@ -140,6 +152,7 @@
   function bind(){
     controls.month.value=month;
     $('history-range').addEventListener('change',renderHistory);
+    $('recurring-toggle').addEventListener('click',()=>{showAllRecurring=!showAllRecurring;renderRecurring();});
     controls.month.addEventListener('change',()=>{if(!E.validDate(controls.month.value+'-01')){controls.month.value=month;return;}month=controls.month.value;page=1;render();});
     controls.search.addEventListener('input',()=>{page=1;renderTable();});
     for(const control of [controls.category,controls.sort])control.addEventListener('change',()=>{page=1;renderTable();});
