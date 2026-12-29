@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An offline-first, browser-based student expense analytics dashboard.">
+<meta name="theme-color" content="#151e36">
+<title>CampusSpend — Personal spending workspace</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="src/engine.js"></script>
+<script defer src="src/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to dashboard</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#main" aria-label="CampusSpend home"><span class="logo"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M5 18L11 12L15 16L23 8M17 8H23V14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 22H23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span>campus<span class="brand-accent">spend</span><small>STUDENT FINANCE</small></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <nav aria-label="Dashboard sections">
+      <a class="nav-link active" href="#main"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
+      <a class="nav-link" href="#analytics"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17L9 11L13 15L21 5M17 5H21V9"/><path d="M3 21H21"/></svg>Analytics</a>
+      <a class="nav-link" href="#transactions"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5H19M5 12H19M5 19H19"/></svg>Transactions</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="local-card"><span class="privacy-dot"></span><strong>Private by design</strong><p>Your data stays in this browser. No account, no external service.</p></div>
+      <button type="button" class="side-action" id="theme-toggle" aria-pressed="false">☾ <span>Dark mode</span></button>
+      <button type="button" class="side-action" id="reset-demo">↻ <span>Reset demo data</span></button>
+      <div class="side-foot">V1.0 · EDUCATIONAL PROJECT</div>
+    </div>
+  </aside>
+  <main id="main">
+    <header class="topbar">
+      <div><span class="eyebrow">MONEY MANAGEMENT</span><h1>Spending overview</h1><p>Make every rupee count.</p></div>
+      <div class="toolbar"><label class="month-field"><span>Reporting month</span><input id="month" type="month" min="1900-01" max="2099-12"></label><button class="button primary" type="button" id="add-expense">＋ Add expense</button></div>
+    </header>
+    <noscript><p class="notice danger">JavaScript is required for interactive analytics. Enable it and reload.</p></noscript>
+    <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
+    <section class="summary-grid" aria-label="Monthly overview">
+      <article class="summary-card"><div class="metric-heading"><span>Total spent</span><span class="metric-icon indigo" aria-hidden="true">↗</span></div><p class="metric-value" id="total">—</p><p class="metric-sub" id="comparison">Compare with previous month</p></article>
+      <article class="summary-card"><div class="metric-heading"><span>Monthly budget</span><button class="icon-button" id="edit-budget" aria-label="Edit monthly budget" type="button">✎</button></div><p class="metric-value" id="budget-value">—</p><div class="progress-track" role="progressbar" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progress"><span></span></div><p class="metric-sub" id="budget-usage">—</p></article>
+      <article class="summary-card"><div class="metric-heading"><span>Balance remaining</span><span class="metric-icon teal" aria-hidden="true">₹</span></div><p class="metric-value" id="remaining">—</p><p class="metric-sub" id="remaining-status">—</p></article>
+      <article class="summary-card"><div class="metric-heading"><span>Transactions</span><span class="metric-icon amber" aria-hidden="true">≡</span></div><p class="metric-value" id="count">—</p><p class="metric-sub" id="avg">—</p></article>
+    </section>
+    <section id="analytics" class="analytics-grid" aria-label="Monthly analytics">
+      <article class="panel trend-panel">
+        <div class="panel-head"><div><span class="eyebrow">SPENDING PATTERN</span><h2>Daily activity</h2><p>Daily totals in the selected month</p></div><span class="tag"><span class="dot"></span> Expenses</span></div>
+        <div id="daily-chart" class="chart" role="img" aria-label="Daily expenses chart"></div>
+        <details class="chart-details"><summary>View daily values</summary><div class="daily-table" id="daily-values"></div></details>
+      </article>
+      <article class="panel category-panel">
+        <div class="panel-head"><div><span class="eyebrow">BREAKDOWN</span><h2>By category</h2><p>Where your money goes</p></div></div>
+        <div class="donut-wrap"><div class="donut" id="donut" role="img" aria-label="Expenses by category"><div class="donut-center"><small>Total</small><strong id="donut-total">—</strong></div></div></div>
+        <div class="category-list" id="category-list"></div>
+      </article>
+    </section>
+    <section id="transactions" class="panel transactions-panel">
+      <div class="panel-head table-head"><div><span class="eyebrow">TRANSACTION HISTORY</span><h2>All expenses</h2><p>Search, edit, or export your records.</p></div><div class="row-actions"><button type="button" class="button secondary" id="import-btn">↑ Import CSV</button><button type="button" class="button secondary" id="export-btn">↓ Export CSV</button></div></div>
+      <div class="filters"><label class="searchbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Search expenses…" aria-label="Search expenses"></label><label><span class="sr-only">Filter category</span><select id="category-filter"><option value="">All categories</option></select></label><label><span class="sr-only">Sort expenses</span><select id="sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Largest amount</option><option value="amount-asc">Smallest amount</option></select></label><button type="button" class="text-button" id="clear-filters">Clear</button></div>
+      <div class="table-scroll" tabindex="0" aria-label="Transactions table, horizontally scrollable"><table><thead><tr><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Category</th><th scope="col" class="right">Amount</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="transaction-rows"></tbody></table></div>
+      <div id="empty-state" class="empty" hidden><strong>No matching transactions</strong><p>Add an expense or adjust your search filters.</p><button class="button secondary" type="button" id="empty-add">Add expense</button></div>
+      <div class="pager"><p id="result-count" aria-live="polite">—</p><div><button type="button" class="button page" id="prev-page" aria-label="Previous page">‹</button><span id="page-label">1 / 1</span><button type="button" class="button page" id="next-page" aria-label="Next page">›</button></div></div>
+    </section>
+    <footer>CampusSpend · Built for learning with fictional demo data. <span>Figures are not financial advice.</span></footer>
+  </main>
+</div>
+<dialog id="expense-dialog" aria-labelledby="expense-heading">
+  <form id="expense-form">
+    <div class="dialog-head"><h2 id="expense-heading">Add expense</h2><button class="icon-button close-dialog" type="button" aria-label="Close expense editor">×</button></div>
+    <p class="dialog-description">Track a transaction locally in your browser.</p>
+    <label>Description <input name="merchant" required maxlength="120" placeholder="e.g. Campus canteen" autocomplete="off"></label>
+    <div class="form-grid"><label>Date <input name="date" type="date" required min="1900-01-01" max="2099-12-31"></label><label>Amount (₹) <input name="amount" type="number" required min=".01" max="1000000" step=".01" placeholder="0.00"></label></div>
+    <label>Category <select name="category" required></select></label>
+    <label>Notes <textarea name="note" maxlength="200" rows="2" placeholder="Optional"></textarea></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button class="button secondary close-dialog" type="button">Cancel</button><button class="button primary" type="submit">Save expense</button></div>
+  </form>
+</dialog>
+<dialog id="budget-dialog" aria-labelledby="budget-heading">
+  <form id="budget-form">
+    <div class="dialog-head"><h2 id="budget-heading">Monthly budget</h2><button class="icon-button close-dialog" type="button" aria-label="Close budget editor">×</button></div>
+    <p class="dialog-description" id="budget-month"></p>
+    <label>Budget amount (₹) <input type="number" name="amount" min=".01" max="1000000" step=".01" required></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button class="button secondary close-dialog" type="button">Cancel</button><button class="button primary" type="submit">Update budget</button></div>
+  </form>
+</dialog>
+<dialog id="import-dialog" aria-labelledby="import-heading">
+  <form id="import-form">
+    <div class="dialog-head"><h2 id="import-heading">Import transactions</h2><button class="icon-button close-dialog" type="button" aria-label="Close import dialog">×</button></div>
+    <p class="dialog-description">Choose a CSV file with <code>date, merchant, category, amount</code> and optional <code>note</code>. Maximum 2 MB / 10,000 rows.</p>
+    <button type="button" class="text-button" id="download-template">Download CSV template</button>
+    <label for="csv-file">CSV file</label><input id="csv-file" type="file" accept=".csv,text/csv" required>
+    <div id="import-preview" role="status" aria-live="polite"></div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button class="button secondary close-dialog" type="button">Cancel</button><button class="button primary" type="submit" id="confirm-import" disabled>Import transactions</button></div>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-heading">
+  <form method="dialog">
+    <h2 id="confirm-heading">Confirm action</h2><p id="confirm-description"></p>
+    <div class="dialog-actions"><button class="button secondary" value="cancel">Cancel</button><button class="button danger" value="confirm">Confirm</button></div>
+  </form>
+</dialog>
+</body>
+</html>
