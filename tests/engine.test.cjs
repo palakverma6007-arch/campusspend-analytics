@@ -48,3 +48,11 @@ test('backup rejects malformed/oversize or duplicate transaction data',()=>{
   assert.throws(()=>E.parseBackup(JSON.stringify({...envelope,data:{...s,budgets:{'2026-13':50000}}})),/budget/i);
   assert.throws(()=>E.parseBackup('x'.repeat(E.limits.backupBytes+1)),/8 MB/);
 });
+test('category limits are optional, scoped by month and present in backups',()=>{
+  const s={transactions:[sample('a','2026-01-01','Learning',150),sample('b','2026-01-01','Transport',25)],version:1,defaultBudgetPaise:100000,budgets:{},categoryBudgets:{'2026-01':{Learning:10000,Transport:3000}}};
+  const status=E.categoryBudgetStatus(s,'2026-01');assert.equal(status.exceeded,1);assert.equal(status.allocated,13000);assert.equal(status.configured,2);
+  assert.equal(status.categories.find(x=>x.label==='Learning').remaining,-5000);assert.equal(status.categories.find(x=>x.label==='Other').limit,null);
+  assert.equal(E.categoryBudgetStatus(s,'2026-02').configured,0);
+  const restored=E.parseBackup(E.exportBackup(s));assert.equal(restored.categoryBudgets['2026-01'].Learning,10000);
+  assert.throws(()=>E.parseBackup(JSON.stringify({format:'campusspend-backup',version:1,data:{...s,categoryBudgets:{'2026-01':{INVALID:123}}}})),/category budget/i);
+});

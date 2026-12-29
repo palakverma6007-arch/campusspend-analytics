@@ -103,6 +103,16 @@
   }
   function budgetsFor(state,month){return state.budgets[month]??state.defaultBudgetPaise;}
   // Period summaries use the same integer-paise ledger as the dashboard.
+  function categoryBudgetStatus(state,month){
+    const cap=state.categoryBudgets?.[month]??{};
+    const categoriesStatus=categories.map(label=>{
+      const amount=state.transactions.filter(t=>t.date.startsWith(month)&&t.category===label).reduce((sum,r)=>sum+r.amountPaise,0);
+      const limit=cap[label]??null;
+      return {label,amount,limit,remaining:limit===null?null:limit-amount,percent:limit===null?null:amount/limit*100};
+    });
+    const configured=categoriesStatus.filter(c=>c.limit!==null);
+    return {categories:categoriesStatus,allocated:configured.reduce((sum,c)=>sum+c.limit,0),configured:configured.length,exceeded:configured.filter(c=>c.amount>c.limit).length};
+  }
   function monthHistory(state,endMonth,count=6){
     if(!validDate(endMonth+'-01')||!Number.isInteger(count)||count<2||count>12)throw Error('Select a valid history range (2–12 months).');
     const months=[endMonth];while(months.length<count)months.unshift(monthBefore(months[0]));
@@ -152,7 +162,19 @@
         if(!/^\d{4}-\d{2}$/.test(month)||!validDate(month+'-01')||!Number.isSafeInteger(amount)||amount<=0||amount>limits.maxPaise)throw Error('Invalid budget.');
         budgets[month]=amount;
       }
-      return {version:1,transactions:clean,defaultBudgetPaise:s.defaultBudgetPaise,budgets};
+      const categoryBudgets=Object.create(null);
+      const input=s.categoryBudgets??{};
+      if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid category budgets.');
+      for(const [month,cap] of Object.entries(input)){
+        if(!validDate(month+'-01')||!cap||typeof cap!=='object'||Array.isArray(cap))throw Error('Invalid category-budget month.');
+        const limitsByCategory=Object.create(null);
+        for(const [label,amount] of Object.entries(cap)){
+          if(!categories.includes(label)||!Number.isSafeInteger(amount)||amount<=0||amount>limits.maxPaise)throw Error('Invalid category budget.');
+          limitsByCategory[label]=amount;
+        }
+        categoryBudgets[month]=limitsByCategory;
+      }
+      return {version:1,transactions:clean,defaultBudgetPaise:s.defaultBudgetPaise,budgets,categoryBudgets};
   }
   function loadState(raw,fallback){try{return validateState(JSON.parse(raw));}catch{return fallback();}}
   function exportBackup(state){return JSON.stringify({format:'campusspend-backup',version:1,createdAt:new Date().toISOString(),data:validateState(state)},null,2);}
@@ -177,7 +199,7 @@
       [23,'Music subscription','Entertainment',119],[25,'Campus canteen','Food & dining',185],[27,'Other supplies','Other',160]
     ];
     const transactions=months.flatMap((month,i)=>template.slice(0,i===2?20:24).map((t,j)=>({id:'sample-'+i+'-'+j,date:month+'-'+String(t[0]).padStart(2,'0'),merchant:t[1],category:t[2],amountPaise:t[3]*100+(i===0?1500:i===1?700:0),note:'Fictional demo transaction'})));
-    return {version:1,transactions,defaultBudgetPaise:850000,budgets:{}};
+    return {version:1,transactions,defaultBudgetPaise:850000,budgets:{},categoryBudgets:{[current]:{"Food & dining":130000,"Learning":150000,"Essentials":200000}}};
   }
-  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,recurringPatterns,straightLineProjection,loadState,exportBackup,parseBackup,sampleState};
+  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,categoryBudgetStatus,monthHistory,recurringPatterns,straightLineProjection,loadState,exportBackup,parseBackup,sampleState};
 });

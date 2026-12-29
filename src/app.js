@@ -64,14 +64,22 @@
     for(const d of s.daily){const row=element('div');row.append(element('span','',String(d.day).padStart(2,'0')),element('strong','',fmt(d.amount)));list.append(row);}
   }
   function renderCategories(s){
-    const donut=$('donut'), list=$('category-list');list.replaceChildren();
+    const donut=$('donut'), list=$('category-list'),caps=E.categoryBudgetStatus(state,month);list.replaceChildren();
     let start=0;const stops=[];
     for(const cat of s.category){
       const pct=s.total?cat.amount/s.total*100:0;
       if(pct){stops.push(cat.color+' '+start+'% '+(start+pct)+'%');start+=pct;}
       const row=element('div','cat-row');const dot=element('span','cat-dot');dot.style.backgroundColor=cat.color;
-      row.append(dot,element('span','',cat.label),element('strong','',fmt(cat.amount)+' · '+pct.toFixed(0)+'%'));list.append(row);
+      const budget=caps.categories.find(c=>c.label===cat.label);
+      row.append(dot,element('span','',cat.label),element('strong','',fmt(cat.amount)+' · '+pct.toFixed(0)+'%'));
+      if(budget.limit!==null){
+        const capRow=element('div','category-limit-row'),track=element('div','category-limit-track'),fill=element('span'),msg=element('small','',fmt(cat.amount)+' / '+fmt(budget.limit)+' limit');
+        fill.style.width=Math.min(100,budget.percent)+'%';if(budget.percent>100){fill.classList.add('over');msg.classList.add('negative');msg.textContent+=' · exceeded';}
+        track.append(fill);track.setAttribute('role','progressbar');track.setAttribute('aria-label',cat.label+' limit used');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.min(100,Math.round(budget.percent))));
+        capRow.append(track,msg);row.append(capRow);
+      }list.append(row);
     }
+    setText('category-limit-status',caps.configured?caps.configured+' limit(s) set · '+caps.exceeded+' exceeded'+(caps.allocated>s.budget?' · sum of limits exceeds monthly budget':''):'No optional category limits set.');
     donut.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'var(--line)';
     donut.setAttribute('aria-label',s.total?'Spending breakdown: '+s.category.filter(c=>c.amount).map(c=>c.label+' '+fmt(c.amount)).join(', '):'No spending in this month');
   }
@@ -147,6 +155,24 @@
   function backupDownload(){
     try{download('campusspend-backup-'+currentDay()+'.json',E.exportBackup(state),'application/json;charset=utf-8');tell('Downloaded full local backup.');}catch(e){tell(e.message,true);}
   }
+  function bindCategoryBudgets(){
+    const d=$('category-budget-dialog'),form=$('category-budget-form'),fields=$('category-budget-fields');
+    $('category-budget-btn').addEventListener('click',()=>{
+      clearError(d);fields.replaceChildren();setText('category-budget-description','Optional spending limits for '+monthLabel(month)+'. Leave blank to remove a limit. These do not replace the overall monthly budget.');
+      const caps=state.categoryBudgets?.[month]??{};
+      for(const label of E.categories){
+        const row=element('label','category-budget-input'),title=element('span','',label),input=element('input');
+        input.name=label;input.type='number';input.min='.01';input.max='1000000';input.step='.01';input.placeholder='No limit';input.value=caps[label]?(caps[label]/100).toFixed(2):'';row.append(title,input);fields.append(row);
+      }
+      d.showModal();
+    });
+    form.addEventListener('submit',ev=>{ev.preventDefault();try{
+      const cap=Object.create(null);
+      for(const [category,value] of new FormData(form))if(value.trim())cap[category]=E.parseMoney(value);
+      state.categoryBudgets??={};state.categoryBudgets[month]=cap;
+      const saved=save();d.close();renderOverview();if(saved)tell('Category limits updated.');
+    }catch(e){formError(d,e.message);}});
+  }
   function bindBackup(){
     $('backup-btn').addEventListener('click',backupDownload);$('backup-before-restore').addEventListener('click',backupDownload);
     const dialog=$('restore-dialog'),form=$('restore-form'),box=$('restore-preview'),confirm=$('restore-confirm'),check=$('replace-confirm');
@@ -179,7 +205,7 @@
   }
   function bind(){
     controls.month.value=month;
-    bindBackup();
+    bindBackup();bindCategoryBudgets();
     $('history-range').addEventListener('change',renderHistory);
     $('recurring-toggle').addEventListener('click',()=>{showAllRecurring=!showAllRecurring;renderRecurring();});
     controls.month.addEventListener('change',()=>{if(!E.validDate(controls.month.value+'-01')){controls.month.value=month;return;}month=controls.month.value;page=1;render();});
