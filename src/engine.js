@@ -1,0 +1,138 @@
+/* Pure functional domain layer; all monetary calculations use integer paise. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports) module.exports=api;
+  else root.CampusSpend=api;
+})(typeof globalThis!=='undefined'?globalThis:this, function(){
+  'use strict';
+  const categories=['Food & dining','Transport','Learning','Shopping','Entertainment','Essentials','Other'];
+  const palette=['#5865d8','#19a79a','#f3ae51','#e87a8c','#9166d4','#6f9f5d','#9fa9bc'];
+  const limits={rows:10000,bytes:2*1024*1024,maxPaise:100000000};
+  const dateRe=/^\d{4}-\d{2}-\d{2}$/;
+  function validDate(date){
+    if(typeof date!=='string'||!dateRe.test(date)) return false;
+    const [y,m,d]=date.split('-').map(Number);
+    if(y<1900||y>2099||m<1||m>12||d<1) return false;
+    return d<=new Date(Date.UTC(y,m,0)).getUTCDate();
+  }
+  function parseMoney(value){
+    const s=String(value??'').trim();
+    if(!/^(?:\d+)(?:\.\d{1,2})?$/.test(s)) throw Error('Use a non-negative amount with at most 2 decimal places.');
+    const [whole,decimal='']=s.split('.');
+    const paise=Number(whole)*100+Number(decimal.padEnd(2,'0'));
+    if(!Number.isSafeInteger(paise)||paise<=0||paise>limits.maxPaise) throw Error('Amount must be between ₹0.01 and ₹10,00,000.');
+    return paise;
+  }
+  function normalize(x,id){
+    const date=String(x.date??'').trim();
+    if(!validDate(date)) throw Error('Date must be valid YYYY-MM-DD (1900–2099).');
+    const category=String(x.category??'').trim();
+    if(!categories.includes(category)) throw Error('Choose a supported category.');
+    const merchant=String(x.merchant??'').trim();
+    if(!merchant||merchant.length>120) throw Error('Description must contain 1–120 characters.');
+    const note=String(x.note??'').trim();
+    if(note.length>200) throw Error('Notes are limited to 200 characters.');
+    const amount=Number.isSafeInteger(x.amountPaise)?x.amountPaise:parseMoney(x.amount);
+    if(amount<=0||amount>limits.maxPaise) throw Error('Amount is outside the accepted range.');
+    return {id:String(id??x.id),date,category,merchant,note,amountPaise:amount};
+  }
+  function parseCSV(text){
+    if(typeof text!=='string'||new TextEncoder().encode(text).length>limits.bytes) throw Error('CSV exceeds the 2 MB import limit.');
+    text=text.replace(/^\uFEFF/,'');
+    let records=[], row=[], field='', quoted=false, endedQuote=false;
+    function finishField(){row.push(field);field='';endedQuote=false;}
+    function finishRow(){finishField();if(row.some(v=>v.trim()!=='')) records.push(row);row=[];if(records.length>limits.rows+1) throw Error('CSV exceeds 10,000 rows.');}
+    for(let i=0;i<text.length;i++){
+      const c=text[i];
+      if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++;} else {quoted=false;endedQuote=true;}} else field+=c;continue;}
+      if(endedQuote&&c!==','&&c!=='\n'&&c!=='\r') throw Error('Unexpected text after a quoted field.');
+      if(c==='"'){if(field!=='') throw Error('Invalid quote in CSV field.');quoted=true;continue;}
+      if(c===','){finishField();continue;}
+      if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;finishRow();continue;}
+      field+=c;
+    }
+    if(quoted) throw Error('CSV has an unclosed quoted field.');
+    if(row.length||field||endedQuote) finishRow();
+    if(records.length<2)throw Error('CSV must include headers and at least one transaction.');
+    const header=records.shift().map(v=>v.trim().toLowerCase());
+    if(new Set(header).size!==header.length)throw Error('CSV contains duplicate headers.');
+    const required=['date','merchant','category','amount'];
+    if(!required.every(k=>header.includes(k)))throw Error('Required headers: date, merchant, category, amount. Optional: note.');
+    if(header.some(k=>!required.includes(k)&&k!=='note'))throw Error('Unknown CSV header.');
+    const valid=[],errors=[];
+    records.forEach((fields,index)=>{
+      try{
+        if(fields.length!==header.length) throw Error('Incorrect field count.');
+        const item=Object.fromEntries(header.map((h,i)=>[h,fields[i]]));
+        valid.push(normalize(item,'import-'+index));
+      }catch(e){errors.push({record:index+2,message:e.message});}
+    });
+    return {valid,errors};
+  }
+  function fingerprint(x){return JSON.stringify([x.date,x.merchant.toLowerCase(),x.category,x.amountPaise,x.note.toLowerCase()]);}
+  function mergeImport(existing, imported, idFactory){
+    const seen=new Set(existing.map(fingerprint));const added=[];let duplicates=0;
+    for(const item of imported){
+      const f=fingerprint(item);
+      if(seen.has(f)){duplicates++;continue;}
+      seen.add(f);added.push({...item,id:idFactory()});
+    }
+    if(existing.length+added.length>limits.rows)throw Error('Maximum 10,000 transactions. Delete some or split your records.');
+    return {transactions:[...existing,...added],added:added.length,duplicates};
+  }
+  function csvCell(value){let s=String(value??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+  function exportCSV(rows){
+    return ['date,merchant,category,amount,note',...rows.map(r=>[r.date,r.merchant,r.category,(r.amountPaise/100).toFixed(2),r.note].map(csvCell).join(','))].join('\r\n')+'\r\n';
+  }
+  function filter(rows, criteria={}){
+    const {month='',category='',q='',sort='date-desc'}=criteria, search=q.trim().toLowerCase();
+    let result=rows.filter(x=>(!month||x.date.startsWith(month))&&(!category||x.category===category)&&(!search||[x.merchant,x.category,x.note,x.date].join(' ').toLowerCase().includes(search)));
+    const comparator=sort==='date-asc'?(a,b)=>a.date.localeCompare(b.date):sort==='amount-desc'?(a,b)=>b.amountPaise-a.amountPaise:sort==='amount-asc'?(a,b)=>a.amountPaise-b.amountPaise:(a,b)=>b.date.localeCompare(a.date);
+    return result.sort((a,b)=>comparator(a,b)||a.id.localeCompare(b.id));
+  }
+  function monthBefore(month){const [y,m]=month.split('-').map(Number);const dt=new Date(Date.UTC(y,m-2,1));return dt.toISOString().slice(0,7);}
+  function summarize(rows, month,budget){
+    const period=filter(rows,{month});const total=period.reduce((s,r)=>s+r.amountPaise,0);
+    const category=categories.map((label,i)=>({label,color:palette[i],amount:period.filter(r=>r.category===label).reduce((s,r)=>s+r.amountPaise,0)})).sort((a,b)=>b.amount-a.amount);
+    const previous=filter(rows,{month:monthBefore(month)}).reduce((s,r)=>s+r.amountPaise,0);
+    const [year,mon]=month.split('-').map(Number), days=new Date(Date.UTC(year,mon,0)).getUTCDate();
+    const daily=Array.from({length:days},(_,i)=>({day:i+1,amount:0}));
+    for(const item of period)daily[Number(item.date.slice(-2))-1].amount+=item.amountPaise;
+    const delta=previous?((total-previous)/previous)*100:null;
+    return {total,budget,remaining:budget-total,used:budget?total/budget*100:0,count:period.length,average:period.length?Math.round(total/period.length):0,category,previous,delta,daily};
+  }
+  function budgetsFor(state,month){return state.budgets[month]??state.defaultBudgetPaise;}
+  function loadState(raw, fallback){
+    try{
+      const s=JSON.parse(raw);
+      if(s.version!==1||!Array.isArray(s.transactions)||s.transactions.length>limits.rows||!Number.isSafeInteger(s.defaultBudgetPaise)||s.defaultBudgetPaise<=0||s.defaultBudgetPaise>limits.maxPaise||!s.budgets||typeof s.budgets!=='object'||Array.isArray(s.budgets)) throw Error('Invalid data');
+      const ids=new Set();
+      for(const x of s.transactions){if(typeof x.id!=='string'||!x.id||ids.has(x.id))throw Error('Bad ID');ids.add(x.id);}
+      const clean=s.transactions.map(x=>normalize(x));
+      const budgets=Object.create(null);
+      for(const [month,amount] of Object.entries(s.budgets)){
+        if(!/^\d{4}-\d{2}$/.test(month)||!validDate(month+'-01')||!Number.isSafeInteger(amount)||amount<=0||amount>limits.maxPaise)throw Error('Invalid budget.');
+        budgets[month]=amount;
+      }
+      return {version:1,transactions:clean,defaultBudgetPaise:s.defaultBudgetPaise,budgets};
+    }catch{return fallback();}
+  }
+  function sampleState(){
+    // Fictional transactions over three relative months, useful for comparison and filtering.
+    const now=new Date(), current=now.toISOString().slice(0,7);
+    const months=[monthBefore(monthBefore(current)),monthBefore(current),current];
+    const template=[
+      [1,'Campus canteen','Food & dining',185],[2,'Metro recharge','Transport',450],[3,'Stationery store','Learning',240],
+      [4,'Cafe with classmates','Food & dining',360],[5,'Laundry service','Essentials',290],[6,'Bus pass','Transport',350],
+      [7,'Course materials','Learning',480],[8,'Grocery run','Essentials',690],[9,'Evening snack','Food & dining',95],
+      [10,'Movie night','Entertainment',280],[11,'Pharmacy supplies','Essentials',220],[12,'Online bookstore','Learning',425],
+      [13,'Coffee kiosk','Food & dining',135],[14,'Phone recharge','Essentials',299],[15,'Cab share','Transport',210],
+      [16,'Sports shop','Shopping',525],[17,'Lunch deal','Food & dining',190],[18,'Stationery store','Learning',145],
+      [19,'Weekend outing','Entertainment',375],[20,'Market vegetables','Essentials',410],[21,'Bus ticket','Transport',75],
+      [23,'Music subscription','Entertainment',119],[25,'Campus canteen','Food & dining',185],[27,'Other supplies','Other',160]
+    ];
+    const transactions=months.flatMap((month,i)=>template.slice(0,i===2?20:24).map((t,j)=>({id:'sample-'+i+'-'+j,date:month+'-'+String(t[0]).padStart(2,'0'),merchant:t[1],category:t[2],amountPaise:t[3]*100+(i===0?1500:i===1?700:0),note:'Fictional demo transaction'})));
+    return {version:1,transactions,defaultBudgetPaise:850000,budgets:{}};
+  }
+  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,loadState,sampleState};
+});
