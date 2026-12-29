@@ -35,3 +35,16 @@ test('recurring patterns require consecutive months and group merchant/category 
   assert.equal(r.length,2);assert.equal(r[0].merchant,'Other repeat');assert.equal(r[0].stable,false);assert.equal(r[0].months,2);
   assert.equal(r[1].merchant,'TRAIN PASS');assert.equal(r[1].stable,true);assert.equal(r[1].months,3);assert.equal(r[1].monthlyAverage,10000);
 });
+test('full backup round-trips all expenses and monthly budgets',()=>{
+  const s=E.sampleState();s.budgets['2026-01']=99999;
+  const exported=JSON.parse(E.exportBackup(s));assert.equal(exported.format,'campusspend-backup');assert.equal(exported.version,1);
+  const restored=E.parseBackup(JSON.stringify(exported));
+  assert.deepEqual(restored.transactions,s.transactions);assert.equal(restored.budgets['2026-01'],99999);assert.equal(restored.defaultBudgetPaise,s.defaultBudgetPaise);
+});
+test('backup rejects malformed/oversize or duplicate transaction data',()=>{
+  const s=E.sampleState();const envelope={format:'campusspend-backup',version:1,data:s};
+  assert.throws(()=>E.parseBackup('not json'));assert.throws(()=>E.parseBackup(JSON.stringify({...envelope,version:2})));
+  assert.throws(()=>E.parseBackup(JSON.stringify({...envelope,data:{...s,transactions:[s.transactions[0],s.transactions[0]]}})),/duplicate/);
+  assert.throws(()=>E.parseBackup(JSON.stringify({...envelope,data:{...s,budgets:{'2026-13':50000}}})),/budget/i);
+  assert.throws(()=>E.parseBackup('x'.repeat(E.limits.backupBytes+1)),/8 MB/);
+});

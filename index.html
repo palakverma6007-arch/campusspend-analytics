@@ -77,6 +77,7 @@
       <div id="empty-state" class="empty" hidden><strong>No matching transactions</strong><p>Add an expense or adjust your search filters.</p><button class="button secondary" type="button" id="empty-add">Add expense</button></div>
       <div class="pager"><p id="result-count" aria-live="polite">—</p><div><button type="button" class="button page" id="prev-page" aria-label="Previous page">‹</button><span id="page-label">1 / 1</span><button type="button" class="button page" id="next-page" aria-label="Next page">›</button></div></div>
     </section>
+    <section class="panel backup-panel" aria-label="Data portability"><div><span class="eyebrow">LOCAL DATA CONTROL</span><h2>Backup and restore</h2><p>Download all months and budgets together, or restore a versioned local JSON backup.</p></div><div class="row-actions"><button type="button" class="button secondary" id="backup-btn">↓ Full backup</button><button type="button" class="button secondary" id="restore-btn">↑ Restore backup</button></div></section>
     <footer>CampusSpend · Built for learning with fictional demo data. <span>Figures are not financial advice.</span></footer>
   </main>
 </div>
@@ -110,6 +111,18 @@
     <div id="import-preview" role="status" aria-live="polite"></div>
     <p class="form-error" role="alert" hidden></p>
     <div class="dialog-actions"><button class="button secondary close-dialog" type="button">Cancel</button><button class="button primary" type="submit" id="confirm-import" disabled>Import transactions</button></div>
+  </form>
+</dialog>
+<dialog id="restore-dialog" aria-labelledby="restore-heading">
+  <form id="restore-form">
+    <div class="dialog-head"><h2 id="restore-heading">Restore full backup</h2><button class="icon-button close-dialog" type="button" aria-label="Close restore dialog">×</button></div>
+    <p class="dialog-description">Restore a CampusSpend JSON backup (up to 8 MB). This replaces all current expenses and month-specific budgets, not just the selected month.</p>
+    <button type="button" class="text-button" id="backup-before-restore">Download current backup</button>
+    <label for="backup-file">Backup file</label><input id="backup-file" type="file" accept=".json,application/json" required>
+    <div id="restore-preview" role="status" aria-live="polite"></div>
+    <p class="form-error" role="alert" hidden></p>
+    <label class="checkbox-row"><input id="replace-confirm" type="checkbox" required> I understand this will replace my local expense records and budgets.</label>
+    <div class="dialog-actions"><button class="button secondary close-dialog" type="button">Cancel</button><button type="submit" class="button danger" id="restore-confirm" disabled>Restore backup</button></div>
   </form>
 </dialog>
 <dialog id="confirm-dialog" aria-labelledby="confirm-heading">

@@ -9,7 +9,7 @@
   const currentDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
   const monthLabel=m=>monthFmt.format(new Date(m+'-01T00:00:00Z'));
   const categoryIcons=['F','T','L','S','E','N','O'];
-  let state,month=currentDay().slice(0,7),page=1,editId=null,preview=null,noticeTimer=null,showAllRecurring=false;
+  let state,month=currentDay().slice(0,7),page=1,editId=null,preview=null,noticeTimer=null,showAllRecurring=false,backupPreview=null;
   const controls={month:$('month'),search:$('search'),category:$('category-filter'),sort:$('sort')};
   function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
   function id(){return globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -137,12 +137,40 @@
     const d=$('confirm-dialog');setText('confirm-heading',title);setText('confirm-description',description);
     d.returnValue='cancel';d.addEventListener('close',()=>{if(d.returnValue==='confirm')action();},{once:true});d.showModal();
   }
-  function download(name,contents){
-    const url=URL.createObjectURL(new Blob([contents],{type:'text/csv;charset=utf-8'}));
+  function download(name,contents,mime='text/csv;charset=utf-8'){
+    const url=URL.createObjectURL(new Blob([contents],{type:mime}));
     const a=element('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
   function openImport(){
     const f=$('import-form');f.reset();preview=null;$('confirm-import').disabled=true;$('import-preview').replaceChildren();clearError($('import-dialog'));$('import-dialog').showModal();
+  }
+  function backupDownload(){
+    try{download('campusspend-backup-'+currentDay()+'.json',E.exportBackup(state),'application/json;charset=utf-8');tell('Downloaded full local backup.');}catch(e){tell(e.message,true);}
+  }
+  function bindBackup(){
+    $('backup-btn').addEventListener('click',backupDownload);$('backup-before-restore').addEventListener('click',backupDownload);
+    const dialog=$('restore-dialog'),form=$('restore-form'),box=$('restore-preview'),confirm=$('restore-confirm'),check=$('replace-confirm');
+    let generation=0;
+    const sync=()=>{confirm.disabled=!backupPreview||!check.checked;};
+    $('restore-btn').addEventListener('click',()=>{form.reset();backupPreview=null;generation++;box.replaceChildren();clearError(dialog);sync();dialog.showModal();});
+    check.addEventListener('change',sync);
+    $('backup-file').addEventListener('change',async ev=>{
+      const seq=++generation;backupPreview=null;check.checked=false;box.replaceChildren();clearError(dialog);sync();
+      try{
+        const file=ev.currentTarget.files[0];if(!file)return;
+        if(file.size>E.limits.backupBytes)throw Error('Maximum backup size is 8 MB.');
+        const parsed=E.parseBackup(await file.text());if(seq!==generation)return;
+        backupPreview=parsed;box.append(element('p','','Valid backup: '+parsed.transactions.length+' transaction(s), '+Object.keys(parsed.budgets).length+' custom monthly budget(s).'));
+        const dates=parsed.transactions.map(t=>t.date).sort();if(dates.length)box.append(element('p','','Date range: '+dates[0]+' to '+dates[dates.length-1]+'.'));
+        box.append(element('p','','Existing ledger: '+state.transactions.length+' transaction(s). Nothing will change until confirmed.'));sync();
+      }catch(e){if(seq===generation)formError(dialog,e.message);}
+    });
+    dialog.addEventListener('close',()=>{generation++;backupPreview=null;});
+    form.addEventListener('submit',ev=>{
+      ev.preventDefault();if(!backupPreview||!check.checked)return;
+      state=backupPreview;month=currentDay().slice(0,7);controls.month.value=month;controls.search.value='';controls.category.value='';controls.sort.value='date-desc';page=1;
+      const saved=save();dialog.close();render();if(saved)tell('Full backup restored: '+state.transactions.length+' expenses and monthly budgets.');
+    });
   }
   function theme(){
     let dark=document.documentElement.dataset.theme==='dark';
@@ -151,6 +179,7 @@
   }
   function bind(){
     controls.month.value=month;
+    bindBackup();
     $('history-range').addEventListener('change',renderHistory);
     $('recurring-toggle').addEventListener('click',()=>{showAllRecurring=!showAllRecurring;renderRecurring();});
     controls.month.addEventListener('change',()=>{if(!E.validDate(controls.month.value+'-01')){controls.month.value=month;return;}month=controls.month.value;page=1;render();});

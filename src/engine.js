@@ -7,7 +7,7 @@
   'use strict';
   const categories=['Food & dining','Transport','Learning','Shopping','Entertainment','Essentials','Other'];
   const palette=['#5865d8','#19a79a','#f3ae51','#e87a8c','#9166d4','#6f9f5d','#9fa9bc'];
-  const limits={rows:10000,bytes:2*1024*1024,maxPaise:100000000};
+  const limits={rows:10000,bytes:2*1024*1024,backupBytes:8*1024*1024,maxPaise:100000000};
   const dateRe=/^\d{4}-\d{2}-\d{2}$/;
   function validDate(date){
     if(typeof date!=='string'||!dateRe.test(date)) return false;
@@ -141,12 +141,11 @@
     return {spent,projected:Math.round(spent*daysInMonth/day),daysElapsed:day,daysInMonth,transactions:elapsed.length};
   }
 
-  function loadState(raw, fallback){
-    try{
-      const s=JSON.parse(raw);
+  function validateState(s){
+      if(!s||typeof s!=='object')throw Error('Invalid ledger data.');
       if(s.version!==1||!Array.isArray(s.transactions)||s.transactions.length>limits.rows||!Number.isSafeInteger(s.defaultBudgetPaise)||s.defaultBudgetPaise<=0||s.defaultBudgetPaise>limits.maxPaise||!s.budgets||typeof s.budgets!=='object'||Array.isArray(s.budgets)) throw Error('Invalid data');
       const ids=new Set();
-      for(const x of s.transactions){if(typeof x.id!=='string'||!x.id||ids.has(x.id))throw Error('Bad ID');ids.add(x.id);}
+      for(const x of s.transactions){if(!x||typeof x.id!=='string'||!x.id||x.id.length>150||ids.has(x.id))throw Error('Invalid or duplicate transaction ID.');ids.add(x.id);}
       const clean=s.transactions.map(x=>normalize(x));
       const budgets=Object.create(null);
       for(const [month,amount] of Object.entries(s.budgets)){
@@ -154,7 +153,14 @@
         budgets[month]=amount;
       }
       return {version:1,transactions:clean,defaultBudgetPaise:s.defaultBudgetPaise,budgets};
-    }catch{return fallback();}
+  }
+  function loadState(raw,fallback){try{return validateState(JSON.parse(raw));}catch{return fallback();}}
+  function exportBackup(state){return JSON.stringify({format:'campusspend-backup',version:1,createdAt:new Date().toISOString(),data:validateState(state)},null,2);}
+  function parseBackup(text){
+    if(typeof text!=='string'||new TextEncoder().encode(text).length>limits.backupBytes)throw Error('Backup exceeds the 8 MB limit.');
+    let envelope;try{envelope=JSON.parse(text.replace(/^\uFEFF/,''));}catch{throw Error('Backup must be valid JSON.');}
+    if(!envelope||envelope.format!=='campusspend-backup'||envelope.version!==1)throw Error('Unsupported CampusSpend backup format or version.');
+    try{return validateState(envelope.data);}catch(e){throw Error('Invalid backup data: '+e.message);}
   }
   function sampleState(){
     // Fictional transactions over three relative months, useful for comparison and filtering.
@@ -173,5 +179,5 @@
     const transactions=months.flatMap((month,i)=>template.slice(0,i===2?20:24).map((t,j)=>({id:'sample-'+i+'-'+j,date:month+'-'+String(t[0]).padStart(2,'0'),merchant:t[1],category:t[2],amountPaise:t[3]*100+(i===0?1500:i===1?700:0),note:'Fictional demo transaction'})));
     return {version:1,transactions,defaultBudgetPaise:850000,budgets:{}};
   }
-  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,recurringPatterns,straightLineProjection,loadState,sampleState};
+  return {categories,palette,limits,validDate,parseMoney,normalize,parseCSV,mergeImport,exportCSV,filter,monthBefore,summarize,budgetsFor,monthHistory,recurringPatterns,straightLineProjection,loadState,exportBackup,parseBackup,sampleState};
 });
